@@ -87,13 +87,18 @@ export const isServerless = Boolean(
  * Both speak the same SQL dialect, so the schema, migrations and queries are identical.
  */
 export function createDatabase(): DatabaseHandle {
-  const url = databaseUrl();
-  if (url) {
+  const rawUrl = databaseUrl();
+  if (rawUrl) {
+    // Supabase requires SSL; its certificate chain isn't in Node's default store, so connect with
+    // encryption but without CA verification (DATABASE_SSL=true does the same for other hosts).
+    const relaxedSsl = process.env.DATABASE_SSL === "true" || /\.supabase\.(co|com)(:|\/|$)/i.test(rawUrl);
+    // node-postgres lets sslmode=… in the URL override the `ssl` option, so drop it when we manage SSL.
+    const url = relaxedSsl ? rawUrl.replace(/([?&])(sslmode|sslrootcert|sslcert|sslkey)=[^&]*(&|$)/gi, (_m, p, _k, tail) => (tail ? p : "")).replace(/[?&]$/, "") : rawUrl;
     const pool = new Pool({
       connectionString: url,
       // Serverless functions run many small instances — keep each one's pool small.
       max: Number(process.env.DATABASE_POOL_MAX ?? (isServerless ? 3 : 10)),
-      ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
+      ssl: relaxedSsl ? { rejectUnauthorized: false } : undefined,
     });
     const db = drizzlePg({ client: pool, schema });
     return { db, driver: "postgres", raw: pool, close: () => pool.end() };

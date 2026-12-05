@@ -14,6 +14,14 @@ function safeKey(key: string): string {
   return key;
 }
 
+/**
+ * Supabase auth headers. Legacy service_role keys are JWTs (sent as Bearer too);
+ * newer `sb_secret_…` keys are not JWTs and go in the `apikey` header only.
+ */
+export function supabaseAuthHeaders(key: string): Record<string, string> {
+  return key.startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+}
+
 function supabase() {
   return {
     url: process.env.SUPABASE_URL!.replace(/\/$/, ""),
@@ -38,7 +46,7 @@ export async function putFile(key: string, data: Buffer, contentType: string, vi
     const s = supabase();
     const res = await fetch(`${s.url}/storage/v1/object/${s.bucket(visibility)}/${key}`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${s.key}`, "Content-Type": contentType, "x-upsert": "false", "cache-control": "31536000" },
+      headers: { ...supabaseAuthHeaders(s.key), "Content-Type": contentType, "x-upsert": "false", "cache-control": "31536000" },
       body: new Uint8Array(data),
     });
     if (!res.ok) throw new Error(`Supabase upload failed: ${res.status} ${await res.text()}`);
@@ -61,7 +69,7 @@ export async function getFile(key: string, visibility: Visibility): Promise<Buff
   if (integrations.supabaseStorage()) {
     const s = supabase();
     const res = await fetch(`${s.url}/storage/v1/object/${s.bucket(visibility)}/${key}`, {
-      headers: { Authorization: `Bearer ${s.key}` },
+      headers: supabaseAuthHeaders(s.key),
     });
     if (!res.ok) return null;
     return Buffer.from(await res.arrayBuffer());
@@ -80,7 +88,7 @@ export async function deleteFile(key: string, visibility: Visibility): Promise<v
       const s = supabase();
       await fetch(`${s.url}/storage/v1/object/${s.bucket(visibility)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${s.key}`, "Content-Type": "application/json" },
+        headers: { ...supabaseAuthHeaders(s.key), "Content-Type": "application/json" },
         body: JSON.stringify({ prefixes: [key] }),
       });
     } else {

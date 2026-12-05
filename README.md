@@ -100,30 +100,46 @@ Copy `.env.example` to `.env.local`. Everything is optional locally. Each servic
 
 ---
 
-## Deploying on Netlify
+## Deploying on Netlify (with Supabase)
 
-The repo includes a `netlify.toml`. Every deploy first runs `npm run db:setup` (database migrations, plus seeding when the database is empty), then the Next.js build. If a required setting is missing, the build stops with a message naming it, instead of publishing a broken site.
+**Supabase is recommended** because one account gives you both the PostgreSQL database and the file storage that property photos and documents need. (Neon or Netlify DB also work for the database, but then you'd still need Supabase Storage for uploads.)
 
-1. **Create a hosted PostgreSQL database.** All three options below have free tiers:
-   - **Neon** (neon.tech): create a project and copy the connection string (`postgresql://…?sslmode=require`).
-   - **Supabase** (supabase.com): Project → Connect → copy the **Transaction pooler** string (port 6543), and also set `DATABASE_SSL=true`.
-   - **Netlify DB** (Neon inside Netlify): it sets `NETLIFY_DATABASE_URL` automatically, and the app picks that up.
-2. **Add the environment variables** in Netlify → *Site configuration → Environment variables*:
+The repo includes a `netlify.toml`. Every deploy first runs `npm run db:setup`, which:
+- creates the Supabase storage buckets if they're missing
+- applies the database migrations
+- seeds an empty database
 
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL` | the connection string from step 1 (not needed with Netlify DB) |
-   | `AUTH_SECRET` | a random string of 32+ characters, e.g. from `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-   | `SEED_ADMIN_EMAIL` | the email you'll log in to the admin dashboard with |
-   | `SEED_ADMIN_PASSWORD` | a strong password, 10+ characters (the README example password is refused) |
-   | `OTP_DEMO_MODE` | optional, `true` for a **demo only**: see below |
+It then runs the Next.js build. If a required setting is missing, the build stops with a message naming it, instead of publishing a broken site.
 
-3. **Deploys → Trigger deploy → Clear cache and deploy site.** The first deploy creates the tables and loads the reference data and sample listings.
-4. Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. **Sample accounts can't log in on deployed sites**: they're created without passwords, because their example passwords are public in this README.
+### 1. Create the Supabase project
+1. At supabase.com, create a **New project**. Choose region **South Asia (Mumbai)** and set a **database password**. Letters and numbers only is easiest; characters like `@ : / ? #` would need URL-encoding in the connection string.
+2. **Database connection string:** click **Connect** (top bar) → **Transaction pooler** (port **6543**, made for serverless hosts like Netlify), copy the URI and replace `[YOUR-PASSWORD]` with your database password. Don't use the "Direct connection" string: on the free plan it's IPv6-only and Netlify can't reach it.
+3. **Storage keys:** go to **Project Settings → API Keys**. Copy the **Project URL** and the **secret** key (`sb_secret_…`, or the legacy `service_role` key). Keep it private: it bypasses all access rules.
 
-**Still needed for full functionality on a deployed site:**
-- **Photo/document uploads:** Netlify can't keep files on its servers, so set `STORAGE_DRIVER=supabase`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and create the two buckets. Until then, uploading shows "File uploads aren't configured".
-- **OTP codes** (registration, visit booking, enquiries): configure an SMS provider (Twilio/MSG91) and/or email (Resend). For a **demo**, `OTP_DEMO_MODE=true` shows registration and contact-verification codes on screen instead. Login, password-reset and contact-change codes are never shown. Don't use demo mode for a real launch: it means phone numbers aren't truly verified.
+### 2. Add environment variables in Netlify
+In Netlify → **Site configuration → Environment variables**:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | the Transaction pooler URI from step 1.2 |
+| `AUTH_SECRET` | a random string of 32+ characters, e.g. from `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `SEED_ADMIN_EMAIL` | the email you'll log in to the admin dashboard with |
+| `SEED_ADMIN_PASSWORD` | a strong password, 10+ characters (the README example password is refused) |
+| `STORAGE_DRIVER` | `supabase` |
+| `SUPABASE_URL` | the Project URL from step 1.3 |
+| `SUPABASE_SERVICE_ROLE_KEY` | the secret key from step 1.3 |
+| `OTP_DEMO_MODE` | optional, `true` for a **demo only**: see below |
+
+SSL for Supabase is switched on automatically, so `DATABASE_SSL` isn't needed. The buckets `property-media` (public) and `property-documents` (private) are created on the first deploy.
+
+### 3. Deploy
+**Deploys → Trigger deploy → Clear cache and deploy site.** The first deploy creates the tables and loads the reference data and sample listings. Then log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
+
+**Sample accounts can't log in on deployed sites.** They're created without passwords, because their example passwords are public in this README.
+
+**OTP codes** (registration, visit booking, enquiries) need an SMS provider (Twilio/MSG91) and/or email (Resend). For a **demo**, `OTP_DEMO_MODE=true` shows registration and contact-verification codes on screen instead. Login, password-reset and contact-change codes are never shown. Don't use demo mode for a real launch: it means phone numbers aren't truly verified.
+
+**Free-plan note:** Supabase pauses free projects after 7 days without activity. Restore it with one click in the Supabase dashboard, or use a paid plan for a live site.
 
 ## Deploying to production (any host)
 
