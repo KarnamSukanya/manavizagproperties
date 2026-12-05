@@ -24,7 +24,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_TO_SQFT, AREA_UNIT_LABEL, FACING_LABEL, FURNISHING_LABEL, LISTED_BY_LABEL, PARKING_LABEL, USAGE_LABEL } from "@/lib/constants";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { cn, formatINR, formatPrice, normalizePhone, propertyHref } from "@/lib/format";
-import { FIELD_STEP } from "@/lib/validation/listing";
+import { FIELD_STEP, isLandCategory } from "@/lib/validation/listing";
 import { OtpVerify } from "../auth/otp-verify";
 import { LocationPicker } from "../map/dynamic";
 import { useToast } from "../providers";
@@ -295,9 +295,9 @@ export function ListingWizard({
     const e: Record<string, string> = {};
     if (s === 0) {
       if (!d.purpose) e.purpose = "Choose whether you want to sell, rent or lease.";
-      if (d.purpose === "sale" && !d.saleType) e.saleType = "Choose new or resale.";
     }
     if (s === 1 && !d.categorySlug) e.categorySlug = "Choose a property type.";
+    if (s === 1 && d.purpose === "sale" && d.categorySlug && !isLand && !d.saleType) e.saleType = "Go back one step and choose new or resale.";
     if (s === 2) {
       if (d.title.trim().length < 10) e.title = "Write a title of at least 10 characters.";
       if (d.description.trim().length < 40) e.description = "Describe the property in at least 40 characters.";
@@ -342,7 +342,7 @@ export function ListingWizard({
 
   const payload = () => ({
     purpose: d.purpose || "sale",
-    saleType: d.purpose === "sale" ? d.saleType || null : null,
+    saleType: d.purpose === "sale" && !isLand ? d.saleType || null : null,
     categorySlug: d.categorySlug,
     listedBy: d.listedBy,
     title: d.title.trim(),
@@ -567,7 +567,7 @@ export function ListingWizard({
               {errors.purpose && <p className="text-sm font-medium text-danger">{errors.purpose}</p>}
               {d.purpose === "sale" && (
                 <div>
-                  <p className="field-label">Is this a new or resale property?</p>
+                  <p className="field-label">Is this a new or resale property? <span className="font-normal text-subtle">(skip this for plots and land)</span></p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Choice selected={d.saleType === "new"} onClick={() => set({ saleType: "new" })} title="New property" text="First sale — from a builder or a new construction" />
                     <Choice selected={d.saleType === "resale"} onClick={() => set({ saleType: "resale" })} title="Resale property" text="Previously owned or occupied" />
@@ -583,7 +583,7 @@ export function ListingWizard({
             <div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {categories.map((c) => (
-                  <Choice key={c.slug} selected={d.categorySlug === c.slug} onClick={() => set({ categorySlug: c.slug })} icon={groupIcon(c.group)} title={c.name} text={c.group[0].toUpperCase() + c.group.slice(1)} />
+                  <Choice key={c.slug} selected={d.categorySlug === c.slug} onClick={() => set({ categorySlug: c.slug, ...(isLandCategory(c) ? { saleType: "" } : {}) })} icon={groupIcon(c.group)} title={c.name} text={c.group[0].toUpperCase() + c.group.slice(1)} />
                 ))}
               </div>
               {errors.categorySlug && <p className="mt-3 text-sm font-medium text-danger">{errors.categorySlug}</p>}

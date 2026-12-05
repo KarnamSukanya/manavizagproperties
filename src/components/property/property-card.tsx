@@ -10,7 +10,9 @@ import { CompareButton, FavouriteButton } from "./shortlist-buttons";
 export function purposeBadge(p: { purpose: "sale" | "rent" | "lease"; saleType: "new" | "resale" | null }) {
   if (p.purpose === "rent") return { label: "Rental", className: "badge-rent" };
   if (p.purpose === "lease") return { label: "Lease", className: "badge-lease" };
-  return p.saleType === "new" ? { label: "New", className: "badge-new" } : { label: "Resale", className: "badge-resale" };
+  if (p.saleType === "new") return { label: "New", className: "badge-new" };
+  if (p.saleType === "resale") return { label: "Resale", className: "badge-resale" };
+  return { label: "For Sale", className: "badge-sale" }; // plots & land
 }
 
 export function areaLabel(p: { builtUpArea: number | null; plotArea: number | null; plotAreaUnit: "sqft" | "sqyd" | "sqm" | "acre" | null }) {

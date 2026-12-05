@@ -81,6 +81,11 @@ export const listingInputSchema = z.object({
 
 export type ListingInput = z.infer<typeof listingInputSchema>;
 
+/** Plots and land are simply "for sale" — new/resale only applies to buildings. */
+export function isLandCategory(c: { slug: string; group: string }): boolean {
+  return c.group === "land" || c.slug.endsWith("plot");
+}
+
 /** Which wizard step a field belongs to (for routing server errors back to the right step). */
 export const FIELD_STEP: Record<string, number> = {
   purpose: 0,
@@ -106,9 +111,9 @@ export const FIELD_STEP: Record<string, number> = {
 };
 
 /** Requirements for submitting for approval (drafts may be incomplete). */
-export function submitErrors(d: ListingInput, hasBedrooms: boolean): Record<string, string> {
+export function submitErrors(d: ListingInput, hasBedrooms: boolean, isLand = false): Record<string, string> {
   const e: Record<string, string> = {};
-  if (d.purpose === "sale" && !d.saleType) e.saleType = "Choose new or resale.";
+  if (d.purpose === "sale" && !d.saleType && !isLand) e.saleType = "Choose new or resale.";
   if (d.title.length < 10) e.title = "Title should be at least 10 characters.";
   if (d.description.length < 40) e.description = "Description should be at least 40 characters.";
   if (hasBedrooms && d.bhk == null) e.bhk = "Select the BHK configuration.";

@@ -121,7 +121,7 @@ export async function seed(h: DatabaseHandle): Promise<void> {
           title,
           description,
           purpose: s.purpose,
-          saleType: s.purpose === "sale" ? (s.saleType ?? "resale") : null,
+          saleType: s.purpose === "sale" && !/plot$|^agricultural/.test(s.category) ? (s.saleType ?? "resale") : null,
           categoryId: cat.id,
           ownerId: sampleUserIds[ownerKey],
           listedBy: ownerKey,

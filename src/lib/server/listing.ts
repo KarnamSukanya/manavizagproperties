@@ -7,7 +7,7 @@ import { db, t } from "@/lib/db";
 import type { ListingStatus, Property } from "@/lib/db/schema";
 import { normalizePhone, slugify } from "@/lib/format";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
-import { submitErrors, type ListingInput } from "@/lib/validation/listing";
+import { isLandCategory, submitErrors, type ListingInput } from "@/lib/validation/listing";
 import { HttpError, badRequest, pgErrorCode } from "./api";
 import { isPhoneVerified } from "./contact";
 
@@ -31,7 +31,7 @@ async function resolve(d: ListingInput, actor: SessionUser, existing: Property |
   if (d.contactPhone && !phone) throw badRequest("Enter a valid 10-digit Indian mobile number.", { field: "contactPhone" });
 
   if (submitting) {
-    const errors = submitErrors(d, cat.hasBedrooms);
+    const errors = submitErrors(d, cat.hasBedrooms, isLandCategory(cat));
     const first = Object.entries(errors)[0];
     if (first) throw badRequest(first[1], { field: first[0], errors });
     // Contact number must be verified (unchanged numbers on existing listings stay verified)
@@ -77,7 +77,7 @@ async function resolve(d: ListingInput, actor: SessionUser, existing: Property |
       title,
       description: d.description,
       purpose: d.purpose,
-      saleType: isSale ? (d.saleType ?? null) : null,
+      saleType: isSale && !isLandCategory(cat) ? (d.saleType ?? null) : null,
       categoryId: cat.id,
       listedBy: d.listedBy,
       price: d.price,
