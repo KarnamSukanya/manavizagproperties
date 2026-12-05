@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local database (PGlite) and uploaded files
+.data/
+storage/
+
+# env files
+.env
+.env.local
+.env.*.local
+
+npm-debug.log*
+.DS_Store
