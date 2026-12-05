@@ -2,8 +2,12 @@ import "server-only";
 
 export const isProduction = process.env.NODE_ENV === "production";
 
-/** OTP codes may be returned to the browser only in development with no provider configured. */
-export const otpDevMode = !isProduction && process.env.OTP_DEV_MODE !== "false";
+/**
+ * OTP codes may be shown in the browser (instead of being sent) only when no SMS/email provider is
+ * configured AND either we're in development, or a demo deployment explicitly opts in with
+ * OTP_DEMO_MODE=true. Never enable OTP_DEMO_MODE for a real launch: anyone could verify any number.
+ */
+export const otpDevMode = isProduction ? process.env.OTP_DEMO_MODE === "true" : process.env.OTP_DEV_MODE !== "false";
 
 let warned = false;
 export function authSecret(): string {
@@ -17,7 +21,7 @@ export function authSecret(): string {
   return "mana-vizag-dev-secret-do-not-use-in-production";
 }
 
-export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || "http://localhost:3000").replace(/\/$/, "");
 
 export const integrations = {
   email: () => Boolean(process.env.RESEND_API_KEY),

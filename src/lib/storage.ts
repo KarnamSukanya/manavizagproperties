@@ -1,6 +1,8 @@
 import "server-only";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isServerless } from "@/lib/db/client";
+import { HttpError } from "@/lib/server/api";
 import { integrations } from "@/lib/server/env";
 
 export type Visibility = "public" | "private";
@@ -41,6 +43,12 @@ export async function putFile(key: string, data: Buffer, contentType: string, vi
     });
     if (!res.ok) throw new Error(`Supabase upload failed: ${res.status} ${await res.text()}`);
   } else {
+    // Serverless hosts lose (or refuse) files written to local disk, so uploads need cloud storage there.
+    if (isServerless)
+      throw new HttpError(
+        503,
+        "File uploads aren't configured on this deployment yet. The site owner needs to set STORAGE_DRIVER=supabase with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      );
     const file = path.join(LOCAL_ROOT, visibility, key);
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, data);

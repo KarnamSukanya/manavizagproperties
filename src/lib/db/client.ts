@@ -71,26 +71,38 @@ function acquirePgliteLock(dir: string): () => void {
   return release;
 }
 
+/** Hosted PostgreSQL connection string: DATABASE_URL, or the one Netlify DB (Neon) sets automatically. */
+export function databaseUrl(): string | undefined {
+  return (process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL || "").trim() || undefined;
+}
+
+/** True on serverless hosts (Netlify, Vercel, AWS Lambda) where the local disk is read-only / temporary. */
+export const isServerless = Boolean(
+  process.env.NETLIFY || process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT,
+);
+
 /**
  * PostgreSQL when DATABASE_URL is set (production / Supabase / Neon / RDS),
  * otherwise an embedded PostgreSQL (PGlite) persisted on disk for local development.
  * Both speak the same SQL dialect, so the schema, migrations and queries are identical.
  */
 export function createDatabase(): DatabaseHandle {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = databaseUrl();
   if (url) {
     const pool = new Pool({
       connectionString: url,
-      max: Number(process.env.DATABASE_POOL_MAX ?? 10),
+      // Serverless functions run many small instances — keep each one's pool small.
+      max: Number(process.env.DATABASE_POOL_MAX ?? (isServerless ? 3 : 10)),
       ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined,
     });
     const db = drizzlePg({ client: pool, schema });
     return { db, driver: "postgres", raw: pool, close: () => pool.end() };
   }
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PGLITE_IN_PRODUCTION !== "true") {
+  if (isServerless || (process.env.NODE_ENV === "production" && process.env.ALLOW_PGLITE_IN_PRODUCTION !== "true")) {
     throw new Error(
-      "DATABASE_URL is not set. Configure a PostgreSQL database for production " +
-        "(or set ALLOW_PGLITE_IN_PRODUCTION=true for a single-instance demo).",
+      "DATABASE_URL is not set. This deployment needs a hosted PostgreSQL database (Neon, Supabase, Netlify DB…): " +
+        "add its connection string as DATABASE_URL in the host's environment variables and redeploy. " +
+        "(For a single-server demo on your own machine you may set ALLOW_PGLITE_IN_PRODUCTION=true.)",
     );
   }
   const dir = path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.PGLITE_DATA_DIR ?? ".data/pglite");

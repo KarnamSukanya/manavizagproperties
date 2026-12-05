@@ -83,12 +83,12 @@ Copy `.env.example` to `.env.local`. Everything is optional locally. Each servic
 
 | Area | Variables | Without it |
 |---|---|---|
-| Site URL | `NEXT_PUBLIC_SITE_URL` | Defaults to `http://localhost:3000` (used for canonical URLs, sitemap, OAuth, emails) |
-| Database | `DATABASE_URL`, `DATABASE_SSL`, `PGLITE_DATA_DIR` | Embedded PGlite in `.data/pglite` (blocked in production unless `ALLOW_PGLITE_IN_PRODUCTION=true`) |
+| Site URL | `NEXT_PUBLIC_SITE_URL` | Netlify's own site URL on Netlify, otherwise `http://localhost:3000` (used for canonical URLs, sitemap, OAuth, emails) |
+| Database | `DATABASE_URL` (or `NETLIFY_DATABASE_URL`), `DATABASE_SSL`, `PGLITE_DATA_DIR` | Embedded PGlite in `.data/pglite` locally; deployed builds stop with a clear error (blocked on Netlify/Vercel, and in production unless `ALLOW_PGLITE_IN_PRODUCTION=true`) |
 | Auth secret | `AUTH_SECRET` (≥ 16 chars) | Insecure dev secret locally; **required in production** |
 | Google login | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google button hidden. Redirect URI: `{SITE_URL}/api/auth/google/callback` |
 | Email | `RESEND_API_KEY`, `EMAIL_FROM` | Emails logged as "not configured" |
-| SMS | `SMS_PROVIDER=twilio` + `TWILIO_*`, or `SMS_PROVIDER=msg91` + `MSG91_*` (DLT templates) | SMS logged as "not configured"; OTP uses dev mode locally |
+| SMS | `SMS_PROVIDER=twilio` + `TWILIO_*`, or `SMS_PROVIDER=msg91` + `MSG91_*` (DLT templates) | SMS logged as "not configured"; OTP codes shown on screen locally (and on demo deployments with `OTP_DEMO_MODE=true`) |
 | WhatsApp | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` (approved template with one `{{1}}` body variable) | Not sent |
 | File storage | `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_PUBLIC_BUCKET`, `SUPABASE_PRIVATE_BUCKET` | Files saved under `./storage` and served by `/api/files` (private documents are access-controlled) |
 | Map tiles | `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` | OpenStreetMap standard tiles (fine for development; use a commercial tile provider for production traffic) |
@@ -100,7 +100,32 @@ Copy `.env.example` to `.env.local`. Everything is optional locally. Each servic
 
 ---
 
-## Deploying to production
+## Deploying on Netlify
+
+The repo includes a `netlify.toml`. Every deploy first runs `npm run db:setup` (database migrations, plus seeding when the database is empty), then the Next.js build. If a required setting is missing, the build stops with a message naming it, instead of publishing a broken site.
+
+1. **Create a hosted PostgreSQL database.** All three options below have free tiers:
+   - **Neon** (neon.tech): create a project and copy the connection string (`postgresql://…?sslmode=require`).
+   - **Supabase** (supabase.com): Project → Connect → copy the **Transaction pooler** string (port 6543), and also set `DATABASE_SSL=true`.
+   - **Netlify DB** (Neon inside Netlify): it sets `NETLIFY_DATABASE_URL` automatically, and the app picks that up.
+2. **Add the environment variables** in Netlify → *Site configuration → Environment variables*:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | the connection string from step 1 (not needed with Netlify DB) |
+   | `AUTH_SECRET` | a random string of 32+ characters, e.g. from `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+   | `SEED_ADMIN_EMAIL` | the email you'll log in to the admin dashboard with |
+   | `SEED_ADMIN_PASSWORD` | a strong password, 10+ characters (the README example password is refused) |
+   | `OTP_DEMO_MODE` | optional, `true` for a **demo only**: see below |
+
+3. **Deploys → Trigger deploy → Clear cache and deploy site.** The first deploy creates the tables and loads the reference data and sample listings.
+4. Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. **Sample accounts can't log in on deployed sites**: they're created without passwords, because their example passwords are public in this README.
+
+**Still needed for full functionality on a deployed site:**
+- **Photo/document uploads:** Netlify can't keep files on its servers, so set `STORAGE_DRIVER=supabase`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and create the two buckets. Until then, uploading shows "File uploads aren't configured".
+- **OTP codes** (registration, visit booking, enquiries): configure an SMS provider (Twilio/MSG91) and/or email (Resend). For a **demo**, `OTP_DEMO_MODE=true` shows registration and contact-verification codes on screen instead. Login, password-reset and contact-change codes are never shown. Don't use demo mode for a real launch: it means phone numbers aren't truly verified.
+
+## Deploying to production (any host)
 
 1. Create a PostgreSQL database (e.g. Supabase) and set `DATABASE_URL` (`DATABASE_SSL=true` if required).
 2. Set `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`, and the providers you want (email/SMS/WhatsApp/Google/storage).

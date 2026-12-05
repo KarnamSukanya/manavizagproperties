@@ -1,0 +1,5 @@
+# Netlify build settings. Netlify detects Next.js automatically and runs it with its Next.js runtime.
+# The build first applies database migrations (and seeds an empty database), so DATABASE_URL and
+# AUTH_SECRET must be set in Site configuration → Environment variables. See README → "Deploying on Netlify".
+[build]
+  command = "npm run db:setup && npm run build"

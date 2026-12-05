@@ -4,7 +4,7 @@ import { db, t } from "@/lib/db";
 import { normalizePhone } from "@/lib/format";
 import { sendEmail, sendSms } from "@/lib/notify/providers";
 import { HttpError, badRequest } from "@/lib/server/api";
-import { otpDevMode } from "@/lib/server/env";
+import { isProduction, otpDevMode } from "@/lib/server/env";
 import { randomOtp, readToken, safeEqual, sha256, signToken } from "./crypto";
 import { authSecret } from "@/lib/server/env";
 
@@ -69,6 +69,10 @@ export async function requestOtp(raw: string, purpose: OtpPurpose, ip: string): 
       : await sendEmail(target, "Your verification code", `<p style="font-size:16px">Your verification code is</p><p style="font-size:28px;font-weight:800;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't request it, you can ignore this email.</p>`);
 
   if (result.status === "sent") return { channel };
+  if (result.status === "not_configured" && otpDevMode && isProduction && !["register", "verify_contact"].includes(purpose)) {
+    // Demo deployments must never show codes that log someone in or take over an account.
+    throw new HttpError(503, `${channel === "sms" ? "SMS" : "Email"} delivery isn't configured on this demo, so this code can't be sent. Log in with your password instead.`);
+  }
   if (result.status === "not_configured" && otpDevMode) {
     console.info(`[otp:dev] ${purpose} code for ${target}: ${code}`);
     return { channel, devCode: code };

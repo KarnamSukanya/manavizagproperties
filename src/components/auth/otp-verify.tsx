@@ -109,7 +109,7 @@ export function OtpVerify({
             <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-warning bg-warning/15 p-3 text-sm">
               <FlaskConical size={17} className="mt-0.5 shrink-0 text-warn" />
               <div className="flex-1">
-                <p className="font-semibold">Development mode — {isEmail ? "email" : "SMS"} provider not configured</p>
+                <p className="font-semibold">Test mode — {isEmail ? "email" : "SMS"} provider not configured</p>
                 <p className="text-muted">
                   No message was sent. Your code is <b className="font-mono text-fg">{devCode}</b>.
                 </p>
