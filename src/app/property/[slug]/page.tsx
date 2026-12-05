@@ -229,7 +229,9 @@ export default async function PropertyPage({ params }: Props) {
             <h2 className="text-xl font-extrabold">About this property</h2>
             <div className="mt-3 space-y-3 leading-relaxed text-muted">
               {p.description.split(/\n{2,}/).map((para, i) => (
-                <p key={i}>{para}</p>
+                <p key={i} className="whitespace-pre-line">
+                  {para}
+                </p>
               ))}
             </div>
           </section>

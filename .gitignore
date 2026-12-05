@@ -15,3 +15,6 @@ storage/
 
 npm-debug.log*
 .DS_Store
+
+# raw media sources (edited versions are uploaded to storage instead)
+public/images/Videos/
