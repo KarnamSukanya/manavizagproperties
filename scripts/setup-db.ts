@@ -6,7 +6,13 @@ import { seed } from "./seed";
 /** With STORAGE_DRIVER=supabase, make sure the public (media) and private (documents) buckets exist. */
 async function ensureSupabaseBuckets() {
   if (process.env.STORAGE_DRIVER !== "supabase") return;
-  const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  const raw = process.env.SUPABASE_URL?.trim();
+  let base: string | undefined;
+  try {
+    base = raw ? new URL(raw).origin : undefined; // tolerate a pasted …/rest/v1/ URL
+  } catch {
+    base = raw?.replace(/\/$/, "");
+  }
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !key) {
     console.warn("[storage] STORAGE_DRIVER=supabase but SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are missing — uploads will fail.");

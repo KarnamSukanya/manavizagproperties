@@ -22,9 +22,18 @@ export function supabaseAuthHeaders(key: string): Record<string, string> {
   return key.startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
 }
 
+/** Project origin only — tolerates a pasted REST URL like https://xyz.supabase.co/rest/v1/ */
+export function supabaseOrigin(raw: string): string {
+  try {
+    return new URL(raw.trim()).origin;
+  } catch {
+    return raw.trim().replace(/\/(rest|storage|auth)\/v1\/?.*$/i, "").replace(/\/$/, "");
+  }
+}
+
 function supabase() {
   return {
-    url: process.env.SUPABASE_URL!.replace(/\/$/, ""),
+    url: supabaseOrigin(process.env.SUPABASE_URL!),
     key: process.env.SUPABASE_SERVICE_ROLE_KEY!,
     bucket: (v: Visibility) =>
       v === "public" ? process.env.SUPABASE_PUBLIC_BUCKET || "property-media" : process.env.SUPABASE_PRIVATE_BUCKET || "property-documents",
